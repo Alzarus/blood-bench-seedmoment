@@ -1,0 +1,41 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local agent settings (may hold approved commands with credentials or personal overrides)
+.claude/settings.local.json
+.gemini/settings.local.json
+.mcp.json
+pctl.local.json
+CLAUDE.local.md
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+target/
+zig-out/
+.zig-cache/
+.blood/
+impl/*/build/
+impl/c/bin/
+results/raw/
+spikes/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+*.log

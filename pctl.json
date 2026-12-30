@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "language": {
+    "communication": "pt-BR",
+    "docs": "pt-BR",
+    "code": "en"
+  },
+  "agents": [
+    "claude-code",
+    "antigravity"
+  ],
+  "preferences": {
+    "tone": "direct",
+    "noEmojis": true,
+    "notes": [
+      "Tom tecnico e objetivo; zero emojis em arquivos do repositorio.",
+      "Benchmark multi-linguagem com rigor metodologico e verificacao bit-a-bit."
+    ]
+  }
+}
