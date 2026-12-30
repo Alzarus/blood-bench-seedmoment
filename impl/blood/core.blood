@@ -1,0 +1,296 @@
+namespace seedmoment
+
+@derive(Copy)
+pub struct SplitMix64 {
+    pub state: u64
+}
+
+pub fn SplitMix64.new(seed: u64) -> SplitMix64 {
+    SplitMix64 { state: seed }
+}
+
+pub fn SplitMix64.next_u64(mut rng: SplitMix64) -> u64 {
+    rng.state = std.u64.wrapping_add(rng.state, 0x9E3779B97F4A7C15)
+    let z = rng.state
+    let z1 = std.u64.wrapping_mul(z ^ (z >> 30), 0xBF58476D1CE4E5B9)
+    let z2 = std.u64.wrapping_mul(z1 ^ (z1 >> 27), 0x94D049BB133111EB)
+    z2 ^ (z2 >> 31)
+}
+
+pub fn SplitMix64.next_bound(mut rng: SplitMix64, bound: u64) -> u64 {
+    let threshold = std.u64.wrapping_neg(bound) % bound
+    loop () {
+        let r = rng.next_u64()
+        if r >= threshold {
+            break r % bound
+        }
+        continue()
+    }
+}
+
+pub fn month_name(idx: u64) -> str {
+    match idx {
+        0 => "Jan"
+        1 => "Fev"
+        2 => "Mar"
+        3 => "Abr"
+        4 => "Mai"
+        5 => "Jun"
+        6 => "Jul"
+        7 => "Ago"
+        8 => "Set"
+        9 => "Out"
+        10 => "Nov"
+        _ => "Dez"
+    }
+}
+
+pub struct DrawResult {
+    pub seed: u64
+    pub mega_sena: Vec<u64>
+    pub dupla_sena: Vec<u64>
+    pub dia_de_sorte: Vec<u64>
+    pub lucky_month: str
+    pub loto_facil: Vec<u64>
+}
+
+pub struct BenchResult {
+    pub start_seed: u64
+    pub count: u64
+    pub target: Vec<u64>
+    pub hits_4: u64
+    pub hits_5: u64
+    pub hits_6: u64
+    pub best_hits: u64
+    pub best_seed: u64
+    pub best_draw: Vec<u64>
+    pub checksum: u64
+    pub elapsed_ms: f64
+    pub seeds_per_sec: f64
+}
+
+priv fn draw_unique(mut rng: SplitMix64, count: u64, min_val: u64, max_val: u64) -> Vec<u64> {
+    let span = max_val - min_val + 1
+    let used: u64 = 0
+    let chosen: Vec<u64> = Vec.with_capacity(count)
+    while chosen.len() < count {
+        let v = min_val + rng.next_bound(span)
+        let bit = 1u64 << v
+        if (used & bit) == 0 {
+            used = used | bit
+            chosen.push(v)
+        }
+    }
+    chosen.sort()
+    chosen
+}
+
+pub fn draw_all(seed: u64) -> DrawResult {
+    let rng = SplitMix64.new(seed)
+    let mega_sena = draw_unique(mut rng, 6, 1, 60)
+    let dupla_sena = draw_unique(mut rng, 6, 1, 50)
+    let lucky_month = month_name(rng.next_bound(12))
+    let dia_de_sorte = draw_unique(mut rng, 7, 1, 30)
+    let loto_facil = draw_unique(mut rng, 15, 1, 25)
+    DrawResult {
+        seed: seed
+        mega_sena: move mega_sena
+        dupla_sena: move dupla_sena
+        dia_de_sorte: move dia_de_sorte
+        lucky_month: lucky_month
+        loto_facil: move loto_facil
+    }
+}
+
+pub fn run_bench(start_seed: u64, count: u64, target: Vec<u64>) -> BenchResult {
+    let t0 = std.perf.now_ns()
+    let target_mask: u64 = 0
+    for n in target {
+        target_mask = target_mask | (1u64 << n)
+    }
+
+    let checksum: u64 = 0xCBF29CE484222325
+    let hits_4: u64 = 0
+    let hits_5: u64 = 0
+    let hits_6: u64 = 0
+    let best_hits: u64 = 0
+    let best_seed: u64 = start_seed
+    let best_draw: [u64; 6] = [0, 0, 0, 0, 0, 0]
+    let threshold60: u64 = std.u64.wrapping_neg(60) % 60
+
+    for i in 0..count {
+        let s = std.u64.wrapping_add(start_seed, i)
+        let state = s
+        let used: u64 = 0
+        let draw: [u64; 6] = [0, 0, 0, 0, 0, 0]
+        let idx: u64 = 0
+        while idx < 6 {
+            let v = loop () {
+                state = std.u64.wrapping_add(state, 0x9E3779B97F4A7C15)
+                let z = state
+                let z1 = std.u64.wrapping_mul(z ^ (z >> 30), 0xBF58476D1CE4E5B9)
+                let z2 = std.u64.wrapping_mul(z1 ^ (z1 >> 27), 0x94D049BB133111EB)
+                let r = z2 ^ (z2 >> 31)
+                if r >= threshold60 {
+                    break 1 + (r % 60)
+                }
+                continue()
+            }
+            let bit = 1u64 << v
+            if (used & bit) == 0 {
+                used = used | bit
+                draw[idx] = v
+                idx += 1
+            }
+        }
+        // Insertion sort for 6 elements in-place on stack array
+        for a in 1..6u64 {
+            let key = draw[a]
+            let b = a
+            while b > 0 && draw[b - 1] > key {
+                draw[b] = draw[b - 1]
+                b -= 1
+            }
+            draw[b] = key
+        }
+
+        let m = std.u64.popcount(used & target_mask)
+        if m >= 4 {
+            hits_4 += 1
+            if m >= 5 {
+                hits_5 += 1
+                if m == 6 {
+                    hits_6 += 1
+                }
+            }
+        }
+        if i == 0 || m > best_hits {
+            best_hits = m
+            best_seed = s
+            best_draw = draw
+        }
+        for k in 0..6u64 {
+            checksum = std.u64.wrapping_mul(checksum ^ draw[k], 0x100000001B3)
+        }
+    }
+
+    let elapsed_ns = std.perf.now_ns() - t0
+    let elapsed_ms = elapsed_ns.to_f64() / 1_000_000.0
+    let seeds_per_sec = if elapsed_ms > 0.0 { count.to_f64() / (elapsed_ms / 1000.0) } else { 0.0 }
+
+    let best_vec: Vec<u64> = Vec.with_capacity(6)
+    for k in 0..6u64 {
+        best_vec.push(best_draw[k])
+    }
+
+    BenchResult {
+        start_seed: start_seed
+        count: count
+        target: target.clone()
+        hits_4: hits_4
+        hits_5: hits_5
+        hits_6: hits_6
+        best_hits: best_hits
+        best_seed: best_seed
+        best_draw: move best_vec
+        checksum: checksum
+        elapsed_ms: elapsed_ms
+        seeds_per_sec: seeds_per_sec
+    }
+}
+
+pub fn now_unix_secs() -> u64 needs { std.sys.Clock } {
+    let ts = std.sys.Clock.wall()
+    if ts.ns <= 0 { 0 } else { (ts.ns / 1_000_000_000).to_u64() }
+}
+
+pub fn format_hex16(val: u64) -> str {
+    let b = std.bytes.Bytes.with_capacity(16)
+    for i in 0..16u64 {
+        let shift = (15 - i) * 4
+        let nibble = ((val >> shift) & 0xF).to_u8()
+        let ch: u8 = if nibble < 10 { 48u8 + nibble } else { 87u8 + nibble }
+        b.push_byte(ch)
+    }
+    b.to_str() ?? "0000000000000000"
+}
+
+priv fn push_u64_vec(mut b: std.bytes.Bytes, xs: Vec<u64>) {
+    b.push_byte(91u8)
+    for i in 0..xs.len() {
+        if i > 0 { b.push_byte(44u8) }
+        b.push_u64(xs[i])
+    }
+    b.push_byte(93u8)
+}
+
+pub fn draw_to_json(d: DrawResult) -> str {
+    let b = std.bytes.Bytes.with_capacity(256)
+    b.push_str("{\"seed\":")
+    b.push_u64(d.seed)
+    b.push_str(",\"mega_sena\":")
+    push_u64_vec(mut b, d.mega_sena)
+    b.push_str(",\"dupla_sena\":")
+    push_u64_vec(mut b, d.dupla_sena)
+    b.push_str(",\"dia_de_sorte\":")
+    push_u64_vec(mut b, d.dia_de_sorte)
+    b.push_str(",\"lucky_month\":\"")
+    b.push_str(d.lucky_month)
+    b.push_str("\",\"loto_facil\":")
+    push_u64_vec(mut b, d.loto_facil)
+    b.push_str("}")
+    b.to_str() ?? "{}"
+}
+
+pub fn format_fixed3(x: f64) -> str {
+    let scaled = (x * 1000.0 + 0.5).to_u64()
+    let whole = scaled / 1000
+    let frac = scaled % 1000
+    let b = std.bytes.Bytes.with_capacity(24)
+    b.push_u64(whole)
+    b.push_byte(46u8)
+    if frac < 100 { b.push_byte(48u8) }
+    if frac < 10 { b.push_byte(48u8) }
+    b.push_u64(frac)
+    b.to_str() ?? "0.000"
+}
+
+pub fn bench_to_json(res: BenchResult) -> str {
+    let b = std.bytes.Bytes.with_capacity(320)
+    b.push_str("{\"start_seed\":")
+    b.push_u64(res.start_seed)
+    b.push_str(",\"count\":")
+    b.push_u64(res.count)
+    b.push_str(",\"target\":")
+    push_u64_vec(mut b, res.target)
+    b.push_str(",\"hits_4\":")
+    b.push_u64(res.hits_4)
+    b.push_str(",\"hits_5\":")
+    b.push_u64(res.hits_5)
+    b.push_str(",\"hits_6\":")
+    b.push_u64(res.hits_6)
+    b.push_str(",\"best_hits\":")
+    b.push_u64(res.best_hits)
+    b.push_str(",\"best_seed\":")
+    b.push_u64(res.best_seed)
+    b.push_str(",\"best_draw\":")
+    push_u64_vec(mut b, res.best_draw)
+    b.push_str(",\"checksum\":\"")
+    b.push_str(format_hex16(res.checksum))
+    b.push_str("\",\"elapsed_ms\":")
+    b.push_str(format_fixed3(res.elapsed_ms))
+    b.push_str(",\"seeds_per_sec\":")
+    b.push_u64(res.seeds_per_sec.to_u64())
+    b.push_str("}")
+    b.to_str() ?? "{}"
+}
+
+pub fn format_nums_pretty(xs: Vec<u64>) -> str {
+    let b = std.bytes.Bytes.with_capacity(64)
+    for i in 0..xs.len() {
+        if i > 0 { b.push_str("  ") }
+        if xs[i] < 10 { b.push_byte(48u8) }
+        b.push_u64(xs[i])
+    }
+    b.to_str() ?? ""
+}

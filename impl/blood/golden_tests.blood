@@ -1,0 +1,29 @@
+namespace seedmoment
+
+test "draw_all matches golden oracle edge cases" {
+    let r0 = draw_all(0)
+    assert r0.mega_sena.len() == 6
+    assert r0.mega_sena[0] == 1
+    assert r0.mega_sena[1] == 5
+    assert r0.mega_sena[5] == 56
+    assert r0.lucky_month == "Abr"
+    assert r0.loto_facil.len() == 15
+
+    let rmax = draw_all(std.u64.MAX)
+    assert rmax.seed == std.u64.MAX
+    assert rmax.mega_sena.len() == 6
+    assert rmax.dupla_sena.len() == 6
+    assert rmax.dia_de_sorte.len() == 7
+}
+
+test "bench matches golden checksum e51d10dc45359d7c" {
+    let target: Vec<u64> = [7, 14, 23, 31, 42, 58]
+    let res = run_bench(1763500000, 10000, target)
+    assert format_hex16(res.checksum) == "e51d10dc45359d7c"
+}
+
+test "now_unix_secs is deterministic under Clock.Fixed" {
+    provide { std.sys.Clock.Fixed } {
+        assert now_unix_secs() == 0
+    }
+}

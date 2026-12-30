@@ -28,6 +28,8 @@ zig-out/
 .zig-cache/
 .blood/
 impl/*/build/
+impl/*/vendor/
+impl/blood/*.exe
 impl/c/bin/
 results/raw/
 spikes/

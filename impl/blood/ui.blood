@@ -1,0 +1,196 @@
+namespace seedmoment
+
+pub enum UiMsg {
+    SeedChanged(ui.FieldChange)
+    GenerateManual
+    GenerateNow
+    RunReverseSearch
+}
+
+pub struct UiState {
+    pub seed_field: ui.TextField
+    pub draw: DrawResult
+    pub bench_line1: str
+    pub bench_line2: str
+    pub bench_line3: str
+}
+
+priv fn default_target() -> Vec<u64> {
+    [7, 14, 23, 31, 42, 58]
+}
+
+priv fn make_card(
+    mut v: ui.View<UiMsg>,
+    key: str,
+    title: str,
+    body: str,
+    card_style: ui.StyleId,
+    title_style: ui.StyleId,
+    body_style: ui.StyleId,
+) {
+    v.col(key, ui.Box { style: card_style, gap: 8.0, w: .Fill, h: .Hug }) { mut v =>
+        v.text("t", title, title_style)
+        v.text("b", body, body_style)
+    }
+}
+
+priv fn draw_ui(s: UiState, mut v: ui.View<UiMsg>) {
+    let bg_style = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x111418, 1.0))
+        pad: ui.Insets.all(20.0)
+    })
+    let card_style = v.style(ui.Style {
+        bg: .Some(ui.Color.from_rgb(0x1B212A, 1.0))
+        radius: 8.0
+        pad: ui.Insets.all(14.0)
+    })
+    let title_style = v.style(ui.Style {
+        color: .Some(ui.Color.from_rgb(0xF2F5F8, 1.0))
+        font: ui.Font.sized(24.0, 1)
+    })
+    let sub_style = v.style(ui.Style {
+        color: .Some(ui.Color.from_rgb(0x9AA7B8, 1.0))
+        font: ui.Font.sized(13.0, 0)
+    })
+    let card_title = v.style(ui.Style {
+        color: .Some(ui.Color.from_rgb(0x7CC6FE, 1.0))
+        font: ui.Font.sized(14.0, 1)
+    })
+    let card_body = v.style(ui.Style {
+        color: .Some(ui.Color.from_rgb(0xF2F5F8, 1.0))
+        font: ui.Font.sized(18.0, 0)
+    })
+    let bench_text = v.style(ui.Style {
+        color: .Some(ui.Color.from_rgb(0xD6E2F0, 1.0))
+        font: ui.Font.sized(13.0, 0)
+    })
+
+    let primary_btn = ui.kit.ButtonStyle { kind: .Primary }
+    let secondary_btn = ui.kit.ButtonStyle { kind: .Secondary }
+
+    v.col("root", ui.Box { style: bg_style, gap: 14.0, w: .Fill, h: .Fill }) { mut v =>
+        v.col("header", ui.Box { gap: 4.0 }) { mut v =>
+            v.text("h1", "SeedMoment", title_style)
+            v.text("h2", "Linguagem: Blood 0.0.26 | Toolkit: pkg/ui (GPU nativo, arquitetura Elm)", sub_style)
+        }
+
+        v.row("controls", ui.Box { gap: 10.0, align: .Center }) { mut v =>
+            v.text("lbl", "Seed (u64):", sub_style)
+            v.text_field(
+                "seed_in",
+                "Seed numerica",
+                s.seed_field,
+                ui.FieldSpec { w: .Fixed { pt: 220.0 } },
+                { move ch => UiMsg.SeedChanged(move ch) },
+            )
+            ui.kit.button(mut v, "btn_gen", "Gerar", secondary_btn, .Dark, UiMsg.GenerateManual)
+            ui.kit.button(mut v, "btn_now", "Gerar com Agora (now)", primary_btn, .Dark, UiMsg.GenerateNow)
+            v.text("active", "Seed ativa: ${s.draw.seed}", sub_style)
+        }
+
+        v.row("grid1", ui.Box { gap: 12.0 }) { mut v =>
+            make_card(
+                mut v,
+                "mega",
+                "Mega-Sena (6 / 60)",
+                format_nums_pretty(s.draw.mega_sena),
+                card_style,
+                card_title,
+                card_body,
+            )
+            make_card(
+                mut v,
+                "dupla",
+                "Dupla-Sena (6 / 50)",
+                format_nums_pretty(s.draw.dupla_sena),
+                card_style,
+                card_title,
+                card_body,
+            )
+        }
+
+        let dds_body = "${format_nums_pretty(s.draw.dia_de_sorte)}\nMes da sorte: ${s.draw.lucky_month}"
+        v.row("grid2", ui.Box { gap: 12.0 }) { mut v =>
+            make_card(
+                mut v,
+                "dds",
+                "Dia de Sorte (7 / 30 + Mes)",
+                dds_body,
+                card_style,
+                card_title,
+                card_body,
+            )
+            make_card(
+                mut v,
+                "lf",
+                "Lotofacil (15 / 25)",
+                format_nums_pretty(s.draw.loto_facil),
+                card_style,
+                card_title,
+                card_body,
+            )
+        }
+
+        v.col("bench_card", ui.Box { style: card_style, gap: 8.0 }) { mut v =>
+            v.row("bench_hdr", ui.Box { gap: 12.0, align: .Center }) { mut v =>
+                v.text("bt", "Busca Reversa (100.000 seeds | alvo: 7,14,23,31,42,58)", card_title)
+                ui.kit.button(mut v, "btn_bench", "Buscar 100.000 seeds", primary_btn, .Dark, UiMsg.RunReverseSearch)
+            }
+            v.text("bl1", s.bench_line1, bench_text)
+            if !s.bench_line2.is_empty() {
+                v.text("bl2", s.bench_line2, bench_text)
+            }
+            if !s.bench_line3.is_empty() {
+                v.text("bl3", s.bench_line3, sub_style)
+            }
+        }
+    }
+}
+
+pub fn launch_ui() -> u8 needs { std.sys.Clock, ui.WindowHost } {
+    let initial_seed = now_unix_secs()
+    let start_ns = std.perf.now_ns()
+    let init_state = UiState {
+        seed_field: ui.TextField { value: "${initial_seed}" }
+        draw: draw_all(initial_seed)
+        bench_line1: "Nenhuma busca executada ainda."
+        bench_line2: ""
+        bench_line3: ""
+    }
+
+    ui.app.run(
+        "SeedMoment - Blood (pkg/ui)",
+        920.0,
+        640.0,
+        move init_state,
+        draw_ui,
+        { mut s, move msg, mut _cmds =>
+            match move msg {
+                UiMsg.SeedChanged(ch) => {
+                    let _ = s.seed_field.apply_change(ch)
+                }
+                UiMsg.GenerateManual => {
+                    let parsed = std.num.parse_u64(s.seed_field.value.trim()) ?? s.draw.seed
+                    s.seed_field.value = "${parsed}"
+                    s.draw = draw_all(parsed)
+                }
+                UiMsg.GenerateNow => {
+                    let elapsed_s = (std.perf.now_ns() - start_ns) / 1_000_000_000
+                    let now_s = initial_seed + elapsed_s
+                    s.seed_field.value = "${now_s}"
+                    s.draw = draw_all(now_s)
+                }
+                UiMsg.RunReverseSearch => {
+                    let res = run_bench(s.draw.seed, 100_000, default_target())
+                    let ms = format_fixed3(res.elapsed_ms)
+                    let rate = res.seeds_per_sec.to_u64()
+                    let hex = format_hex16(res.checksum)
+                    let best_fmt = format_nums_pretty(res.best_draw)
+                    s.bench_line1 = "Tempo: ${ms} ms | Taxa: ${rate} seeds/s"
+                    s.bench_line2 = "Quadras (>=4): ${res.hits_4} | Quinas (>=5): ${res.hits_5} | Senas (6): ${res.hits_6}"
+                    s.bench_line3 = "Melhor seed: ${res.best_seed} (${res.best_hits} acertos) -> ${best_fmt} | Checksum: ${hex}"
+                }
+            }
+        },
+    )
+}
