@@ -1,0 +1,8 @@
+[project]
+name = "seedmoment-harness"
+version = "0.1.0"
+description = "Automated multi-language benchmark runner and statistical summarizer for SeedMoment"
+requires-python = ">=3.12"
+dependencies = [
+    "psutil>=6.1.0",
+]
