@@ -16,6 +16,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -32,17 +33,27 @@ ALL_LANGS = ("python", "blood", "rust", "zig", "c")
 
 def get_augmented_env() -> dict[str, str]:
     env = os.environ.copy()
+    local_app = Path(os.environ.get("LOCALAPPDATA", ""))
     extra_dirs = [
         str(Path.home() / ".blood" / "bin"),
         str(Path.home() / ".blood"),
         str(Path.home() / ".cargo" / "bin"),
     ]
-    zig_root = Path(os.environ.get("LOCALAPPDATA", "")) / "zig"
+    llvm_root = local_app / "llvm"
+    if llvm_root.exists():
+        for child in sorted(llvm_root.iterdir(), reverse=True):
+            clang = child / "bin" / "clang.exe"
+            if clang.exists():
+                extra_dirs.append(str(clang.parent))
+                env["BLOOD_CC"] = str(clang)
+                break
+    zig_root = local_app / "zig"
     if zig_root.exists():
         for child in sorted(zig_root.iterdir(), reverse=True):
             if child.is_dir() and (child / "zig.exe").exists():
                 extra_dirs.append(str(child))
                 break
+    env["ZIG_GLOBAL_CACHE_DIR"] = str(local_app / "zig-cache")
     existing = env.get("PATH", "")
     env["PATH"] = os.pathsep.join(extra_dirs + [existing])
     return env
@@ -54,23 +65,44 @@ def run_cmd_with_peak_rss(
     env: dict[str, str],
     timeout: int = 300,
 ) -> dict[str, Any]:
-    """Run subprocess and measure wall time + peak RSS (KB) via psutil polling."""
-    t0 = time.perf_counter()
-    proc = subprocess.Popen(
-        cmd,
-        cwd=str(cwd),
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    )
-    peak_rss_bytes = 0
-    try:
-        ps_proc = psutil.Process(proc.pid)
-    except psutil.NoSuchProcess:
-        ps_proc = None
+    """Run subprocess and measure wall time + peak RSS (KB) via psutil polling.
 
-    while proc.poll() is None:
+    Uses temporary files for stdout/stderr so verbose compilers (e.g. cargo)
+    cannot deadlock on Windows pipe buffer limits.
+    """
+    resolved = shutil.which(cmd[0], path=env.get("PATH")) if cmd else None
+    exec_cmd = [resolved] + cmd[1:] if resolved else cmd
+    t0 = time.perf_counter()
+    with tempfile.TemporaryFile(mode="w+b") as out_f, tempfile.TemporaryFile(mode="w+b") as err_f:
+        proc = subprocess.Popen(
+            exec_cmd,
+            cwd=str(cwd),
+            env=env,
+            stdout=out_f,
+            stderr=err_f,
+        )
+        peak_rss_bytes = 0
+        try:
+            ps_proc = psutil.Process(proc.pid)
+        except psutil.NoSuchProcess:
+            ps_proc = None
+
+        while proc.poll() is None:
+            if ps_proc is not None:
+                try:
+                    mi = ps_proc.memory_info()
+                    rss = getattr(mi, "peak_wset", mi.rss)
+                    if rss > peak_rss_bytes:
+                        peak_rss_bytes = rss
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+            if time.perf_counter() - t0 > timeout:
+                proc.kill()
+                proc.wait()
+                raise TimeoutError(f"Command timed out after {timeout}s: {cmd}")
+            time.sleep(0.005)
+
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
         if ps_proc is not None:
             try:
                 mi = ps_proc.memory_info()
@@ -79,21 +111,11 @@ def run_cmd_with_peak_rss(
                     peak_rss_bytes = rss
             except (psutil.NoSuchProcess, psutil.AccessDenied):
                 pass
-        if time.perf_counter() - t0 > timeout:
-            proc.kill()
-            raise TimeoutError(f"Command timed out after {timeout}s: {cmd}")
-        time.sleep(0.005)
 
-    stdout, stderr = proc.communicate()
-    elapsed_ms = (time.perf_counter() - t0) * 1000.0
-    if ps_proc is not None:
-        try:
-            mi = ps_proc.memory_info()
-            rss = getattr(mi, "peak_wset", mi.rss)
-            if rss > peak_rss_bytes:
-                peak_rss_bytes = rss
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass
+        out_f.seek(0)
+        err_f.seek(0)
+        stdout = out_f.read().decode("utf-8", errors="replace")
+        stderr = err_f.read().decode("utf-8", errors="replace")
 
     return {
         "returncode": proc.returncode,
@@ -168,10 +190,7 @@ def build_lang_specs(env: dict[str, str]) -> dict[str, LangSpec]:
     py_venv = REPO_ROOT / "impl" / "python" / ".venv" / "Scripts" / "python.exe"
     py_exe = str(py_venv) if py_venv.exists() else sys.executable
 
-    blood_bin = REPO_ROOT / "impl" / "blood" / "target" / "release" / "seedmoment.exe"
-    blood_alt = REPO_ROOT / "impl" / "blood" / "build" / "seedmoment.exe"
-    if not blood_bin.exists() and blood_alt.exists():
-        blood_bin = blood_alt
+    blood_bin = REPO_ROOT / "impl" / "blood" / "seedmoment.exe"
 
     return {
         "python": LangSpec(
@@ -202,23 +221,23 @@ def build_lang_specs(env: dict[str, str]) -> dict[str, LangSpec]:
             name="blood",
             workdir=REPO_ROOT / "impl" / "blood",
             version_cmd=["blood", "--version"],
-            clean_dirs=[REPO_ROOT / "impl" / "blood" / "build", REPO_ROOT / "impl" / "blood" / "target"],
-            build_release_cmd=["blood", "build", "--release"],
-            build_debug_cmd=["blood", "build"],
+            clean_dirs=[],
+            build_release_cmd=["blood", "build", "--release", "-o", "seedmoment.exe"],
+            build_debug_cmd=["blood", "build", "--dev", "-o", "seedmoment_dev.exe"],
             check_cmd=["blood", "check"],
             test_cmd=["blood", "test"],
             run_prefix=[str(blood_bin)],
             binary_path=blood_bin,
-            mutate_file=REPO_ROOT / "impl" / "blood" / "src" / "core.blood",
+            mutate_file=REPO_ROOT / "impl" / "blood" / "core.blood",
             mutate_marker="// BENCH_MUTATION_MARKER",
             core_files=[
-                REPO_ROOT / "impl" / "blood" / "src" / "core.blood",
-                REPO_ROOT / "impl" / "blood" / "src" / "main.blood",
+                REPO_ROOT / "impl" / "blood" / "core.blood",
+                REPO_ROOT / "impl" / "blood" / "main.blood",
             ],
-            ui_files=[REPO_ROOT / "impl" / "blood" / "src" / "ui.blood"],
-            test_files=[REPO_ROOT / "impl" / "blood" / "tests" / "golden_test.blood"],
-            direct_deps=0,
-            ui_toolkit="pkg/ui (wgpu built-in)",
+            ui_files=[REPO_ROOT / "impl" / "blood" / "ui.blood"],
+            test_files=[REPO_ROOT / "impl" / "blood" / "golden_tests.blood"],
+            direct_deps=2,
+            ui_toolkit="pkg/ui + ui.app (GPU nativo built-in)",
         ),
         "rust": LangSpec(
             name="rust",
@@ -250,7 +269,7 @@ def build_lang_specs(env: dict[str, str]) -> dict[str, LangSpec]:
             clean_dirs=[REPO_ROOT / "impl" / "zig" / "zig-out", REPO_ROOT / "impl" / "zig" / ".zig-cache"],
             build_release_cmd=["zig", "build", "-Doptimize=ReleaseFast"],
             build_debug_cmd=["zig", "build"],
-            check_cmd=["zig", "build"],
+            check_cmd=["zig", "build", "check"],
             test_cmd=["zig", "build", "test"],
             run_prefix=[str(REPO_ROOT / "impl" / "zig" / "zig-out" / "bin" / "seedmoment.exe")],
             binary_path=REPO_ROOT / "impl" / "zig" / "zig-out" / "bin" / "seedmoment.exe",
@@ -263,7 +282,7 @@ def build_lang_specs(env: dict[str, str]) -> dict[str, LangSpec]:
             ui_files=[REPO_ROOT / "impl" / "zig" / "src" / "ui.zig"],
             test_files=[REPO_ROOT / "impl" / "zig" / "src" / "core.zig"],
             direct_deps=1,
-            ui_toolkit="raylib / Win32 native",
+            ui_toolkit="raylib 6.2 (OpenGL GPU)",
         ),
         "c": LangSpec(
             name="c",
@@ -286,7 +305,7 @@ def build_lang_specs(env: dict[str, str]) -> dict[str, LangSpec]:
             ui_files=[REPO_ROOT / "impl" / "c" / "src" / "ui.c"],
             test_files=[REPO_ROOT / "impl" / "c" / "tests" / "test_golden.c"],
             direct_deps=1,
-            ui_toolkit="raylib / Win32 native",
+            ui_toolkit="raylib 6.2 (OpenGL GPU)",
         ),
     }
 
@@ -296,6 +315,10 @@ def detect_transitive_deps(spec: LangSpec) -> int:
         lock = spec.workdir / "Cargo.lock"
         if lock.exists():
             return lock.read_text(encoding="utf-8", errors="ignore").count("\n[[package]]")
+    if spec.name == "blood":
+        lock = spec.workdir / "package.lock"
+        if lock.exists():
+            return lock.read_text(encoding="utf-8", errors="ignore").count("LockedDep {")
     return spec.direct_deps
 
 
@@ -359,7 +382,7 @@ def verify_parity(spec: LangSpec, golden: dict[str, Any], env: dict[str, str]) -
 
 
 def measure_incremental(spec: LangSpec, env: dict[str, str]) -> dict[str, float | None]:
-    """Mutate 1 controlled line in mutate_file, time check & test, and revert safely."""
+    """Mutate 1 real semantic line (bench_nonce constant) in mutate_file, time check & test, and revert safely."""
     if not spec.mutate_file.exists():
         return {"incremental_check_ms": None, "incremental_test_ms": None}
     original = spec.mutate_file.read_text(encoding="utf-8")
@@ -367,7 +390,11 @@ def measure_incremental(spec: LangSpec, env: dict[str, str]) -> dict[str, float 
     run_cmd_with_peak_rss(spec.check_cmd, spec.workdir, env)
     run_cmd_with_peak_rss(spec.test_cmd, spec.workdir, env)
 
-    mutated = original + f"\n{spec.mutate_marker} {int(time.time())}\n"
+    nonce_val = str(420002 + (int(time.time()) % 10000))
+    if "420001" in original:
+        mutated = original.replace("420001", nonce_val, 1)
+    else:
+        mutated = original + f"\n{spec.mutate_marker} {nonce_val}\n"
     try:
         spec.mutate_file.write_text(mutated, encoding="utf-8")
         check_res = run_cmd_with_peak_rss(spec.check_cmd, spec.workdir, env)
@@ -378,6 +405,50 @@ def measure_incremental(spec: LangSpec, env: dict[str, str]) -> dict[str, float 
         }
     finally:
         spec.mutate_file.write_text(original, encoding="utf-8")
+
+
+def measure_ui_smoke(spec: LangSpec, env: dict[str, str]) -> dict[str, Any]:
+    """Launch `ui` briefly on Windows, verify it stays alive without crashing, measure idle RSS, and close."""
+    ui_cmd = spec.run_prefix + ["ui"]
+    resolved = shutil.which(ui_cmd[0], path=env.get("PATH")) if ui_cmd else None
+    if resolved:
+        ui_cmd = [resolved] + ui_cmd[1:]
+    proc = subprocess.Popen(
+        ui_cmd,
+        cwd=str(spec.workdir),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    time.sleep(2.0)
+    rc = proc.poll()
+    if rc is not None:
+        out, err = proc.communicate(timeout=5)
+        return {
+            "launched_ok": False,
+            "exit_code": rc,
+            "idle_rss_mb": None,
+            "stderr": (err or out).strip()[-500:],
+        }
+    rss_mb = None
+    try:
+        ps_proc = psutil.Process(proc.pid)
+        rss_mb = round(ps_proc.memory_info().rss / (1024 * 1024), 2)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        pass
+    proc.terminate()
+    try:
+        proc.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait(timeout=3)
+    return {
+        "launched_ok": True,
+        "exit_code": None,
+        "idle_rss_mb": rss_mb,
+        "stderr": "",
+    }
 
 
 def measure_language(
@@ -488,6 +559,9 @@ def measure_language(
     # Incremental check/test timing
     inc = measure_incremental(spec, env)
 
+    # UI smoke test (2s window launch + idle RSS on Windows)
+    ui_smoke = measure_ui_smoke(spec, env)
+
     # Static metrics
     sloc_core = sum(count_sloc(p) for p in spec.core_files)
     sloc_ui = sum(count_sloc(p) for p in spec.ui_files)
@@ -509,6 +583,7 @@ def measure_language(
         "peak_rss_kb_median": round(statistics.median(rss_samples), 1) if rss_samples else 0.0,
         "binary_size_bytes": bin_size,
     }
+    entry["ui"] = ui_smoke
     entry["code"] = {
         "sloc_core": sloc_core,
         "sloc_ui": sloc_ui,
@@ -521,7 +596,7 @@ def measure_language(
     print(
         f"  Bench ({eff_count:,} seeds): internal p50={int_stats['p50_ms']}ms "
         f"({seeds_per_sec_p50:,.0f} seeds/s) | inc_check={inc['incremental_check_ms']}ms | "
-        f"bin={bin_size or 'N/A'}B"
+        f"ui_ok={ui_smoke['launched_ok']} ({ui_smoke['idle_rss_mb']}MB) | bin={bin_size or 'N/A'}B"
     )
     return entry
 

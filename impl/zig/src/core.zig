@@ -208,6 +208,10 @@ pub fn writeBenchJson(writer: anytype, b: BenchResult) !void {
     );
 }
 
+pub fn benchNonce() u64 {
+    return 420001;
+}
+
 test "drawAll matches golden seed 0 and max u64" {
     const r = drawAll(0);
     try std.testing.expectEqualSlices(u8, &.{ 1, 5, 8, 20, 31, 56 }, &r.mega_sena);

@@ -95,10 +95,23 @@ def generate_summary(run_dir: Path) -> Path:
             f"{c['direct_deps']} | {c['transitive_deps']} |"
         )
 
+    lines.append("\n## 3. UI Nativa no Windows 11 (Smoke Test + RAM Ociosa)\n")
+    lines.append("| Linguagem | Toolkit UI | Abriu Janela sem Crash (2s) | RAM Ociosa UI (MB) | Observacao / Erro |")
+    lines.append("| :--- | :--- | :--- | ---: | :--- |")
+    for name, data in langs.items():
+        if data.get("status") != "ok":
+            continue
+        ui = data.get("ui", {})
+        ok_txt = "Sim" if ui.get("launched_ok") else f"Nao (exit={ui.get('exit_code')})"
+        err_txt = (ui.get("stderr") or "-").replace("\n", " ")[:120]
+        lines.append(
+            f"| {name} | {data.get('ui_toolkit', 'N/A')} | {ok_txt} | {fmt_num(ui.get('idle_rss_mb'), 2)} | {err_txt} |"
+        )
+
     effort_path = RESULTS_ROOT / "effort_log.json"
     if effort_path.exists():
         effort = json.loads(effort_path.read_text(encoding="utf-8"))
-        lines.append("\n## 3. Esforco Real de Implementacao e UI (`effort_log.json`)\n")
+        lines.append("\n## 4. Esforco Real de Implementacao (`effort_log.json`)\n")
         lines.append("| Linguagem | Toolkit UI | UI Windows 11 | Iteracoes ate Compilar | Bloqueios / Observacoes |")
         lines.append("| :--- | :--- | :--- | ---: | :--- |")
         for name, item in effort.get("languages", {}).items():

@@ -231,3 +231,8 @@ pub fn bench_to_json(b: &BenchResult) -> String {
         b.seeds_per_sec
     )
 }
+
+pub fn bench_nonce() -> u64 {
+    420001
+}
+

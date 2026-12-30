@@ -143,3 +143,8 @@ def run_bench(start_seed: int, count: int, target: list[int]) -> dict:
         "elapsed_ms": round(elapsed_ms, 3),
         "seeds_per_sec": round(seeds_per_sec, 1),
     }
+
+
+def bench_nonce() -> int:
+    return 420001
+

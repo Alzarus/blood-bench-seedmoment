@@ -194,3 +194,8 @@ void sm_print_bench_json(const BenchResult *b) {
     printf(",\"checksum\":\"%016" PRIx64 "\",\"elapsed_ms\":%.3f,\"seeds_per_sec\":%.1f}\n",
         b->checksum, b->elapsed_ms, b->seeds_per_sec);
 }
+
+uint64_t sm_bench_nonce(void) {
+    return 420001ULL;
+}
+

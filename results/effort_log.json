@@ -1,0 +1,41 @@
+{
+  "spec_version": "seedmoment-v1",
+  "recorded_at": "2026-12-29",
+  "languages": {
+    "python": {
+      "ui_toolkit": "tkinter (stdlib)",
+      "ui_windows_status": "Nativo imediato (zero setup)",
+      "compile_iterations": 1,
+      "setup_friction": "Baixissimo (uv + stdlib; zero dependencias de runtime)",
+      "notes": "Passou de primeira nos 46 casos golden e bench; busca reversa em thread separada no tkinter com ~130 linhas de UI."
+    },
+    "blood": {
+      "ui_toolkit": "pkg/ui + ui.app (GPU nativo built-in)",
+      "ui_windows_status": "Compilou nativamente no Windows 11 (1,46 MB); ver smoke test em metrics.json",
+      "compile_iterations": 4,
+      "setup_friction": "Medio no Windows experimental: exigiu LLVM 23.1.7 (clang.exe + lld-link.exe) alem de MSVC BuildTools; apos isso blood pkg lock/check/test/build rodaram limpos.",
+      "notes": "Core e layout inteiro de ui.blood passaram no primeiro blood check. 3 iteracoes pontuais com diagnosticos cirurgicos: (1) sintaxe de closure sem parenteses, (2) try com 2 erros em Option + std.bytes.of_str + provide ui.WindowHost exigido no main raiz por seguranca de capacidades, (3) let _ = apply_change(ch) sem move. Teste deterministico com Clock.Fixed funcionou nativamente e blood test reaproveitou cache automaticamente. Ferramentas offline blood map --sig e blood show eliminaram adivinhacao de API."
+    },
+    "rust": {
+      "ui_toolkit": "iced 0.14.0 (GPU wgpu, arquitetura Elm)",
+      "ui_windows_status": "Compilou nativamente no Windows 11 (ver smoke test em metrics.json)",
+      "compile_iterations": 1,
+      "setup_friction": "Baixo no Windows (rustup + MSVC BuildTools ja instalados), mas iced 0.14 puxou 385 crates transitivas e quase 2 minutos so para compilar o perfil de teste inicial.",
+      "notes": "Passou de primeira nos testes golden e cargo check sem nenhum aviso e sem unsafe. Arquitetura Elm do iced 0.14 (Task::perform com thread de fundo) espelha bem pkg/ui do Blood, mas exige grafo massivo de dependencias externas."
+    },
+    "zig": {
+      "ui_toolkit": "raylib 6.2 (OpenGL GPU, static link)",
+      "ui_windows_status": "Compilou nativamente no Windows 11 (1,75 MB; ver smoke test em metrics.json)",
+      "compile_iterations": 4,
+      "setup_friction": "Medio-alto no Zig 0.17.1: primeira compilacao do build_runner levou >3 min; conflito se instalar Zig dentro de %LOCALAPPDATA%\\zig (colide com cache global padrao); quebras severas de API no Zig 0.17.",
+      "notes": "Zig 0.17.1 mudou main para std.process.Init + std.Io.Clock explicito, removeu @cImport (exigiu declaracoes extern \"c\" manuais para 18 funcoes da raylib), trocou .{0} ** N por @splat(0) e removeu std.fmt.bufPrintZ. Core passou de primeira; UI exigiu 3 ajustes de sintaxe/API 0.17 e layout manual em coordenadas absolutas."
+    },
+    "c": {
+      "ui_toolkit": "raylib 6.2 (OpenGL GPU, static link via zig cc)",
+      "ui_windows_status": "Compilou nativamente no Windows 11 (958 KB; ver smoke test em metrics.json)",
+      "compile_iterations": 2,
+      "setup_friction": "Baixo usando zig cc como compilador C11/LLVM; raylib 6.2 mingw64 linkado estaticamente (libraylib.a) apos ajuste para evitar dependencia da raylib.dll.",
+      "notes": "Nucleo C11 passou de primeira nos 46 casos golden e checksum. Apenas 1 ajuste de header em ui.c para evitar colisao de simbolos entre windows.h e raylib.h (declarando CloseHandle direto para a thread _beginthreadex). Layout UI inteiramente manual por coordenadas, mas menor binario compilado de todos."
+    }
+  }
+}

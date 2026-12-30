@@ -1,0 +1,354 @@
+{
+  "spec_version": "seedmoment-v1",
+  "environment": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "cpu_count_logical": 16,
+    "ram_total_gb": 31.74,
+    "timestamp_utc": "2026-12-30T02:28:55.116826+00:00"
+  },
+  "config": {
+    "native_count": 5000000,
+    "python_count": 100000,
+    "runs": 10,
+    "warmups": 3
+  },
+  "languages": {
+    "python": {
+      "language": "python",
+      "compiler_version": "Python 3.13.13",
+      "ui_toolkit": "tkinter (stdlib)",
+      "status": "ok",
+      "parity": {
+        "ok": true,
+        "checked_draws": 7,
+        "checked_benches": 2
+      },
+      "build": {
+        "clean_build_release_ms": null,
+        "incremental_check_ms": 287.045,
+        "incremental_test_ms": 1645.225
+      },
+      "runtime": {
+        "bench_count": 100000,
+        "checksum": "df41643cbc8d53ef",
+        "wall_ms": {
+          "runs": 10,
+          "min_ms": 1006.169,
+          "p50_ms": 1431.259,
+          "p95_ms": 4406.764,
+          "p99_ms": 4592.571,
+          "max_ms": 4639.022,
+          "mean_ms": 2186.876,
+          "stddev_ms": 1320.496
+        },
+        "internal_ms": {
+          "runs": 10,
+          "min_ms": 812.572,
+          "p50_ms": 1180.274,
+          "p95_ms": 3532.794,
+          "p99_ms": 3990.62,
+          "max_ms": 4105.077,
+          "mean_ms": 1743.917,
+          "stddev_ms": 1081.053
+        },
+        "seeds_per_sec_p50": 84726.1,
+        "cold_start_ms": {
+          "runs": 5,
+          "min_ms": 190.794,
+          "p50_ms": 209.124,
+          "p95_ms": 246.896,
+          "p99_ms": 250.602,
+          "max_ms": 251.528,
+          "mean_ms": 216.075,
+          "stddev_ms": 24.167
+        },
+        "peak_rss_kb_median": 5522.0,
+        "binary_size_bytes": null
+      },
+      "ui": {
+        "launched_ok": true,
+        "exit_code": null,
+        "idle_rss_mb": 5.17,
+        "stderr": ""
+      },
+      "code": {
+        "sloc_core": 175,
+        "sloc_ui": 117,
+        "sloc_tests": 72,
+        "sloc_total": 292,
+        "direct_deps": 0,
+        "transitive_deps": 0
+      }
+    },
+    "blood": {
+      "language": "blood",
+      "compiler_version": "blood 0.0.26 (#2be6ca2d, store vintage #33f2e756)",
+      "ui_toolkit": "pkg/ui + ui.app (GPU nativo built-in)",
+      "status": "ok",
+      "parity": {
+        "ok": true,
+        "checked_draws": 7,
+        "checked_benches": 2
+      },
+      "build": {
+        "clean_build_release_ms": 4922.146,
+        "incremental_check_ms": 831.416,
+        "incremental_test_ms": 6301.672
+      },
+      "runtime": {
+        "bench_count": 5000000,
+        "checksum": "7e56d0003f7d6f78",
+        "wall_ms": {
+          "runs": 10,
+          "min_ms": 436.605,
+          "p50_ms": 473.851,
+          "p95_ms": 607.585,
+          "p99_ms": 629.23,
+          "max_ms": 634.641,
+          "mean_ms": 503.338,
+          "stddev_ms": 62.712
+        },
+        "internal_ms": {
+          "runs": 10,
+          "min_ms": 408.345,
+          "p50_ms": 440.803,
+          "p95_ms": 565.366,
+          "p99_ms": 595.408,
+          "max_ms": 602.919,
+          "mean_ms": 468.148,
+          "stddev_ms": 60.611
+        },
+        "seeds_per_sec_p50": 11342935.5,
+        "cold_start_ms": {
+          "runs": 5,
+          "min_ms": 28.229,
+          "p50_ms": 31.293,
+          "p95_ms": 36.783,
+          "p99_ms": 37.344,
+          "max_ms": 37.484,
+          "mean_ms": 32.15,
+          "stddev_ms": 3.66
+        },
+        "peak_rss_kb_median": 8302.0,
+        "binary_size_bytes": 1530368
+      },
+      "ui": {
+        "launched_ok": true,
+        "exit_code": null,
+        "idle_rss_mb": 136.22,
+        "stderr": ""
+      },
+      "code": {
+        "sloc_core": 407,
+        "sloc_ui": 183,
+        "sloc_tests": 25,
+        "sloc_total": 590,
+        "direct_deps": 2,
+        "transitive_deps": 0
+      }
+    },
+    "rust": {
+      "language": "rust",
+      "compiler_version": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "ui_toolkit": "iced 0.14 (wgpu)",
+      "status": "ok",
+      "parity": {
+        "ok": true,
+        "checked_draws": 7,
+        "checked_benches": 2
+      },
+      "build": {
+        "clean_build_release_ms": 121244.841,
+        "incremental_check_ms": 771.178,
+        "incremental_test_ms": 5738.319
+      },
+      "runtime": {
+        "bench_count": 5000000,
+        "checksum": "7e56d0003f7d6f78",
+        "wall_ms": {
+          "runs": 10,
+          "min_ms": 357.023,
+          "p50_ms": 382.232,
+          "p95_ms": 402.392,
+          "p99_ms": 403.443,
+          "max_ms": 403.706,
+          "mean_ms": 381.283,
+          "stddev_ms": 16.482
+        },
+        "internal_ms": {
+          "runs": 10,
+          "min_ms": 287.075,
+          "p50_ms": 306.574,
+          "p95_ms": 323.659,
+          "p99_ms": 326.297,
+          "max_ms": 326.956,
+          "mean_ms": 304.59,
+          "stddev_ms": 13.774
+        },
+        "seeds_per_sec_p50": 16309276.1,
+        "cold_start_ms": {
+          "runs": 5,
+          "min_ms": 74.932,
+          "p50_ms": 76.128,
+          "p95_ms": 79.899,
+          "p99_ms": 80.614,
+          "max_ms": 80.792,
+          "mean_ms": 76.671,
+          "stddev_ms": 2.38
+        },
+        "peak_rss_kb_median": 9264.0,
+        "binary_size_bytes": 10996736
+      },
+      "ui": {
+        "launched_ok": true,
+        "exit_code": null,
+        "idle_rss_mb": 176.83,
+        "stderr": ""
+      },
+      "code": {
+        "sloc_core": 329,
+        "sloc_ui": 195,
+        "sloc_tests": 82,
+        "sloc_total": 524,
+        "direct_deps": 1,
+        "transitive_deps": 386
+      }
+    },
+    "zig": {
+      "language": "zig",
+      "compiler_version": "0.17.1",
+      "ui_toolkit": "raylib 6.2 (OpenGL GPU)",
+      "status": "ok",
+      "parity": {
+        "ok": true,
+        "checked_draws": 7,
+        "checked_benches": 2
+      },
+      "build": {
+        "clean_build_release_ms": 18972.495,
+        "incremental_check_ms": 3658.497,
+        "incremental_test_ms": 3606.474
+      },
+      "runtime": {
+        "bench_count": 5000000,
+        "checksum": "7e56d0003f7d6f78",
+        "wall_ms": {
+          "runs": 10,
+          "min_ms": 308.868,
+          "p50_ms": 321.757,
+          "p95_ms": 343.864,
+          "p99_ms": 350.397,
+          "max_ms": 352.031,
+          "mean_ms": 323.681,
+          "stddev_ms": 12.262
+        },
+        "internal_ms": {
+          "runs": 10,
+          "min_ms": 296.55,
+          "p50_ms": 306.436,
+          "p95_ms": 327.517,
+          "p99_ms": 334.227,
+          "max_ms": 335.905,
+          "mean_ms": 308.884,
+          "stddev_ms": 11.311
+        },
+        "seeds_per_sec_p50": 16316620.8,
+        "cold_start_ms": {
+          "runs": 5,
+          "min_ms": 14.124,
+          "p50_ms": 14.467,
+          "p95_ms": 16.07,
+          "p99_ms": 16.309,
+          "max_ms": 16.368,
+          "mean_ms": 14.851,
+          "stddev_ms": 0.89
+        },
+        "peak_rss_kb_median": 5806.0,
+        "binary_size_bytes": 1832960
+      },
+      "ui": {
+        "launched_ok": true,
+        "exit_code": null,
+        "idle_rss_mb": 129.44,
+        "stderr": ""
+      },
+      "code": {
+        "sloc_core": 318,
+        "sloc_ui": 166,
+        "sloc_tests": 207,
+        "sloc_total": 484,
+        "direct_deps": 1,
+        "transitive_deps": 1
+      }
+    },
+    "c": {
+      "language": "c",
+      "compiler_version": "clang version 22.1.8",
+      "ui_toolkit": "raylib 6.2 (OpenGL GPU)",
+      "status": "ok",
+      "parity": {
+        "ok": true,
+        "checked_draws": 7,
+        "checked_benches": 2
+      },
+      "build": {
+        "clean_build_release_ms": 1704.125,
+        "incremental_check_ms": 1025.417,
+        "incremental_test_ms": 1179.192
+      },
+      "runtime": {
+        "bench_count": 5000000,
+        "checksum": "7e56d0003f7d6f78",
+        "wall_ms": {
+          "runs": 10,
+          "min_ms": 271.229,
+          "p50_ms": 288.23,
+          "p95_ms": 296.071,
+          "p99_ms": 296.119,
+          "max_ms": 296.131,
+          "mean_ms": 286.673,
+          "stddev_ms": 9.098
+        },
+        "internal_ms": {
+          "runs": 10,
+          "min_ms": 254.914,
+          "p50_ms": 272.865,
+          "p95_ms": 282.191,
+          "p99_ms": 283.065,
+          "max_ms": 283.283,
+          "mean_ms": 271.519,
+          "stddev_ms": 9.18
+        },
+        "seeds_per_sec_p50": 18324079.7,
+        "cold_start_ms": {
+          "runs": 5,
+          "min_ms": 13.943,
+          "p50_ms": 15.274,
+          "p95_ms": 20.051,
+          "p99_ms": 20.848,
+          "max_ms": 21.047,
+          "mean_ms": 16.173,
+          "stddev_ms": 2.839
+        },
+        "peak_rss_kb_median": 5690.0,
+        "binary_size_bytes": 982016
+      },
+      "ui": {
+        "launched_ok": true,
+        "exit_code": null,
+        "idle_rss_mb": 69.91,
+        "stderr": ""
+      },
+      "code": {
+        "sloc_core": 297,
+        "sloc_ui": 163,
+        "sloc_tests": 92,
+        "sloc_total": 460,
+        "direct_deps": 1,
+        "transitive_deps": 1
+      }
+    }
+  }
+}

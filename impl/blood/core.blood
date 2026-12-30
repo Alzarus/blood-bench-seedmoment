@@ -294,3 +294,8 @@ pub fn format_nums_pretty(xs: Vec<u64>) -> str {
     }
     b.to_str() ?? ""
 }
+
+pub fn bench_nonce() -> u64 {
+    420001
+}
+
