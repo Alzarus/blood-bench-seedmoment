@@ -30,9 +30,9 @@ Prefere evidencias mensuraveis a opinioes, nunca fabrica metricas e reporta assi
 Uma tarefa so esta concluida quando:
 
 - o quality gate passa:
-  - `node D:\projetos\pctl-kit\bin\pctl.mjs sync . --verify`
-  - `node D:\projetos\pctl-kit\bin\pctl.mjs doctor .`
-  - `uv run harness/run_bench.py --verify-only`
+  - `npx pctl-kit sync . --verify`
+  - `npx pctl-kit doctor .`
+  - `uv run --project harness python harness/run_bench.py --verify-only`
 - testes unitarios das implementacoes tocadas passam
 - `PROGRESS.md` foi atualizado
 - todas as metricas citadas em relatorios existem literalmente em `metrics.json` ou `effort_log.json`

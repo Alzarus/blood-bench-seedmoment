@@ -22,8 +22,8 @@ MONTHS = (
     "Dez",
 )
 
-# 43 timestamps adapted from D:\projetos\seedpython\seedpython.py (interpreted in UTC for portability)
-SEEDPYTHON_DATETIMES = [
+# 43 reference UTC timestamps used to generate canonical golden draw vectors
+REFERENCE_DATETIMES = [
     (2026, 11, 18, 21, 29, 0),
     (2026, 11, 18, 13, 53, 0),
     (2026, 11, 17, 20, 47, 0),
@@ -181,7 +181,7 @@ def main() -> None:
     edge_seeds = [0, 1, MASK64]
     ts_seeds = [
         int(datetime(*parts, tzinfo=timezone.utc).timestamp())
-        for parts in SEEDPYTHON_DATETIMES
+        for parts in REFERENCE_DATETIMES
     ]
     all_seeds = edge_seeds + ts_seeds
 
